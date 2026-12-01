@@ -306,6 +306,12 @@ def main():
     seq = read_first_fasta("gene.fna")
     assert len(seq) == 18703
     print("gene length ok:", len(seq))
+
+    for guide, score in rank_guides(seq)[:2]:
+        print(guide, scan_for_genomic(guide, seq, 0))
+
+    for guide, score in rank_guides(seq)[:2]:
+        print(guide, round(offtarget_risk(guide, seq, [], 8), 3), round(offtarget_risk(guide, seq, peaks, 8), 3))
     
 if __name__ == '__main__':
     main()

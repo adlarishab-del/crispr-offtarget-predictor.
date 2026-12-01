@@ -199,6 +199,20 @@ def read_first_fasta(path):
                 continue
             parts.append(line.strip())
     return "".join(parts)
+
+def offtarget_risk(guide,seq,peaks,max_penalty):
+    hits = annotate_hits(scan_for_genomic(guide,seq,max_penalty),peaks)
+    total = 0
+    seen_target = False
+    for chrom,start,end,strand,penalty,is_open in hits:
+        if penalty == 0 and not seen_target:
+            seen_target = True
+            continue
+        total += hit_risk(penalty, is_open)
+    return total 
+
+
+    
                 
 
 
@@ -241,14 +255,14 @@ def main():
     ranked = rank_guides(seq)
     input_sequence = "ATGCCG"
 
-    site = "CCA" + "T" * 20
+    site = "C" * 5 + "A" * 20 + "TGG" + "C" * 5 + "T" + "A" * 19 + "AGG" + "C" * 5
     assert len(scan_both_strands("A" * 20, site, 0)) == 1
 
     g1 = "C" * 5 + "A" * 20 + "C" * 5
     g2 = "C" * 5 + "A" * 20 + "TGG" + "C" * 5
     g3 = "C" * 5 + "A" * 19 + "T" + "AGG" + "C" * 5
 
-    guide = "A" * 20
+    guide = "A" * GUIDE_LEN
     fwd = "C" * 5 + "A" * 20 + "TGG" + "C" * 5
     rev = reverse_complement(fwd)
     print(scan_for_matches(guide, g1, 4))
@@ -312,7 +326,14 @@ def main():
 
     for guide, score in rank_guides(seq)[:2]:
         print(guide, round(offtarget_risk(guide, seq, [], 8), 3), round(offtarget_risk(guide, seq, peaks, 8), 3))
-    
+
+    assert offtarget_risk(guide, site, [], 1) == 0.25
+    assert offtarget_risk(guide, site, [("chr2", 72916200, 72916300)], 1) == 0.5
+
+    site2 = "C" * 5 + "A" * 20 + "TGG" + "C" * 5 + "A" * 20 + "TGG" + "C" * 5
+    assert offtarget_risk(guide, site2, [], 0) == 0.5
+    assert offtarget_risk(guide, site2, [("chr2", 72916200, 72916300)], 0) == 1.0
+    print("offtarget_risk tests passed")
 if __name__ == '__main__':
     main()
 

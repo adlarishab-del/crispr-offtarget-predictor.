@@ -183,8 +183,23 @@ def rank_by_risk(seq,peaks,max_penalty,top_n):
         results.append((guide,score,offtarget_risk(guide, seq, peaks, max_penalty)))
     results.sort(key=lambda r: (-r[1],r[2]))
     return results
+ # Picks the top_n best guides by quality score, then orders them safest-first (lowest off-target risk wins ties).
+    # 1. rank_guides(seq)[:top_n] -> best-scoring guides (good GC, no runs). Only top_n, because each risk check scans the whole gene on both strands, which is slow.
+    # 2. offtarget_risk() sums hit_risk() over that guide's off-targets (closer match + open chromatin = more risk).
+    # 3. sort key (-score, risk): higher quality score first, then lower risk first among equal scores.
+    # Returns a list of (guide, score, risk).
 
-
+def read_first_fasta(path):
+    parts = []
+    with open(path) as f:
+        for line in f:
+            if line.startswith(">"):
+                if  parts:
+                    break
+                continue
+            parts.append(line.strip())
+    return "".join(parts)
+                
 
 
 
@@ -277,8 +292,21 @@ def main():
         assert a[1] > b[1] or (a[1] == b[1] and a[2] <= b[2])
     print("rank_by_risk ordering passed")
 
+    peaks = load_peaks("hglft_genome_316c71_9ba840.bed")
+    for guide, score in rank_guides(seq)[:2]:
+        print(guide, score,
+            round(offtarget_risk(guide, seq, [], 3), 3),
+            round(offtarget_risk(guide, seq, peaks, 3), 3))
 
+    for guide, score in rank_guides(seq)[:2]:
+        print(guide, scan_for_genomic(guide, seq, 0))
+    for guide, score in rank_guides(seq)[:2]:
+        print(guide, round(offtarget_risk(guide, seq, [], 8), 3), round(offtarget_risk(guide, seq, peaks, 8), 3))
 
+    seq = read_first_fasta("gene.fna")
+    assert len(seq) == 18703
+    print("gene length ok:", len(seq))
+    
 if __name__ == '__main__':
     main()
 
